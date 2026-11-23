@@ -1,0 +1,105 @@
+From b44157746be4adb7bb64670be2e5b42cbefffe04 Mon Sep 17 00:00:00 2001
+Subject: [PATCH] Fix LAL version checks so LAL >= 8 selects the new API
+
+The guards were written as `LAL_VERSION_MAJOR >= 7 && LAL_VERSION_MINOR >= 3`,
+which is false for LAL 8.0. With liblal 8 the build therefore took the
+pre-7.3 branches and rootcling failed on the removed header:
+
+  tools/cwb/mdc.hh:88:10: fatal error: 'lal/LIGOLwXMLInspiralRead.h' file not found
+
+Compare the major version first, matching the inverse guards already used
+in the same files.
+---
+ tools/cwb/mdc.cc | 16 ++++++++--------
+ tools/cwb/mdc.hh |  2 +-
+ 2 files changed, 9 insertions(+), 9 deletions(-)
+
+diff --git a/tools/cwb/mdc.cc b/tools/cwb/mdc.cc
+index 93ca2cd..1902a1e 100644
+--- a/tools/cwb/mdc.cc
++++ b/tools/cwb/mdc.cc
+@@ -3927,7 +3927,7 @@ CWB::mdc::SetSkyDistribution(MDC_DISTRIBUTION sky_distribution, TString fName, v
+     }
+ 
+     // read sim_burst table from XML file (see LIGOLwXMLBurstRead.c)
+-#if LAL_VERSION_MAJOR >= 7 && LAL_VERSION_MINOR >= 3
++#if LAL_VERSION_MAJOR > 7 || (LAL_VERSION_MAJOR == 7 && LAL_VERSION_MINOR >= 3)
+     SimBurst* sim_burst = XLALSimBurstTableFromLIGOLw(fName.Data());
+ #else
+     LIGOTimeGPS gpsStartTime = {(int)start, 0};
+@@ -5184,7 +5184,7 @@ CWB::mdc::GetInspiral(wavearray<double>& x, TString ifo) {
+ 
+   XLALSetSilentErrorHandler();
+ 
+-#if LAL_VERSION_MAJOR >= 7 && LAL_VERSION_MINOR >= 3
++#if LAL_VERSION_MAJOR > 7 || (LAL_VERSION_MAJOR == 7 && LAL_VERSION_MINOR >= 3)
+   // read the injections
+   injections = XLALSimInspiralTableFromLIGOLw(injectionFile.Data());
+ 
+@@ -5295,7 +5295,7 @@ CWB::mdc::GetInspiral(wavearray<double>& x, TString ifo) {
+   SimInspiralTable *thisInj = NULL;
+   for (thisInj = injections; thisInj; thisInj = thisInj->next)
+   {                                                           
+-#if LAL_VERSION_MAJOR >= 7 && LAL_VERSION_MINOR >= 3
++#if LAL_VERSION_MAJOR > 7 || (LAL_VERSION_MAJOR == 7 && LAL_VERSION_MINOR >= 3)
+     int epoch = thisInj->geocent_end_time.gpsSeconds;
+     if(epoch<gpsStartSec || epoch>gpsEndSec) continue;	// skip events outside the buffer range
+ #endif
+@@ -5875,7 +5875,7 @@ CWB::mdc::FindChirpInjectSignals(wavearray<double>& w, SimInspiralTable *injecti
+   SimInspiralTable *thisInj = NULL;
+   for (thisInj = injections; thisInj; thisInj = thisInj->next)
+   {                                                       
+-#if LAL_VERSION_MAJOR >= 7 && LAL_VERSION_MINOR >= 3
++#if LAL_VERSION_MAJOR > 7 || (LAL_VERSION_MAJOR == 7 && LAL_VERSION_MINOR >= 3)
+     int epoch = thisInj->geocent_end_time.gpsSeconds;
+     if(epoch<gpsStartSec || epoch>gpsEndSec) continue;	// skip events outside the buffer range
+ #endif
+@@ -6147,7 +6147,7 @@ CWB::mdc::GetInspiral(TString pol, int gps_start_time, int gps_end_time) {
+ 
+   XLALSetSilentErrorHandler();
+ 
+-#if LAL_VERSION_MAJOR >= 7 && LAL_VERSION_MINOR >= 3
++#if LAL_VERSION_MAJOR > 7 || (LAL_VERSION_MAJOR == 7 && LAL_VERSION_MINOR >= 3)
+   // read the injections
+   injections = XLALSimInspiralTableFromLIGOLw(injectionFile.Data());
+ 
+@@ -6942,7 +6942,7 @@ CWB::mdc::Posterior2XML(TString sampleFile, TString xmlFile, TString options) {
+   }
+ 
+   static LALStatus status;
+-#if LAL_VERSION_MAJOR >= 7 && LAL_VERSION_MINOR >= 3
++#if LAL_VERSION_MAJOR > 7 || (LAL_VERSION_MAJOR == 7 && LAL_VERSION_MINOR >= 3)
+   LIGOLwXMLStream  *xmlfp;
+ #else
+   LIGOLwXMLStream  xmlfp;
+@@ -6958,7 +6958,7 @@ CWB::mdc::Posterior2XML(TString sampleFile, TString xmlFile, TString options) {
+   wat::Time timeStep(time_step);
+ 
+   // create the first injection 
+-#if LAL_VERSION_MAJOR >= 7 && LAL_VERSION_MINOR >= 3
++#if LAL_VERSION_MAJOR > 7 || (LAL_VERSION_MAJOR == 7 && LAL_VERSION_MINOR >= 3)
+   SimInspiralTable *injections;                                 // see lalsuite include/lal/LIGOMetadataTables.h
+   simTable = injections = (SimInspiralTable *) calloc( 1, sizeof(SimInspiralTable) );
+ #else
+@@ -7143,7 +7143,7 @@ CWB::mdc::Posterior2XML(TString sampleFile, TString xmlFile, TString options) {
+   if(clb_file!="") clb.close();
+ 
+   // write xml file
+-#if LAL_VERSION_MAJOR >= 7 && LAL_VERSION_MINOR >= 3
++#if LAL_VERSION_MAJOR > 7 || (LAL_VERSION_MAJOR == 7 && LAL_VERSION_MINOR >= 3)
+   xmlfp = XLALOpenLIGOLwXMLFile( xmlFile.Data() );
+   if(simTable) {
+     XLALWriteLIGOLwXMLSimInspiralTable( xmlfp, injections);
+diff --git a/tools/cwb/mdc.hh b/tools/cwb/mdc.hh
+index 45a600e..2f1f390 100644
+--- a/tools/cwb/mdc.hh
++++ b/tools/cwb/mdc.hh
+@@ -82,7 +82,7 @@
+ // by ROOT or other packages and it forbid to LAL to include Random.h 
+ #undef _RANDOM_H        
+ 
+-#if LAL_VERSION_MAJOR >= 7 && LAL_VERSION_MINOR >= 3
++#if LAL_VERSION_MAJOR > 7 || (LAL_VERSION_MAJOR == 7 && LAL_VERSION_MINOR >= 3)
+ #include <lal/LIGOLwXMLRead.h>
+ #else
+ #include <lal/LIGOLwXMLInspiralRead.h>

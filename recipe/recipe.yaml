@@ -16,6 +16,9 @@ source:
     # rule that ROOT 6.40 broke; the other eight were fixed upstream. Not yet
     # sent upstream.
     - patches/0001-Install-the-wavescan-dictionary-pcm-under-either-ROO.patch
+    # `MAJOR >= 7 && MINOR >= 3` is false for LAL 8.0, so liblal 8 selected
+    # the pre-7.3 API and its removed headers. Not yet sent upstream.
+    - patches/0002-Fix-LAL-version-checks-so-LAL-8-selects-the-new-API.patch
 
 build:
   number: 0
